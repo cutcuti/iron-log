@@ -130,6 +130,32 @@ function buildInitialPRs() {
   return prs;
 }
 
+/* Copies the whole saved log as text. It only ever reads storage. */
+function CopyLog() {
+  const [said, setSaid] = useState("");
+  const [text, setText] = useState("");
+  const copy = async () => {
+    let data = null;
+    try { data = JSON.parse(localStorage.getItem(STORAGE_KEY)); } catch (e) {}
+    if (!data) { setSaid("Nothing logged on this phone yet."); return; }
+    const entries = Object.values(data.sessionState || {}).flatMap((d) => Object.values(d || {}));
+    const weights = entries.filter((e) => parseFloat(e?.weight) > 0).length;
+    const notes = entries.filter((e) => e?.notes?.trim()).length;
+    const bests = Object.values(data.prs || {}).filter((v) => v > 0).length;
+    const out = JSON.stringify({ from: "iron-log", v: 1, at: new Date().toISOString(), data });
+    const count = `Weights: ${weights}, notes: ${notes}, bests: ${bests}.`;
+    try { await navigator.clipboard.writeText(out); setSaid(`Copied. ${count}`); setText(""); }
+    catch (e) { setText(out); setSaid(`Select the text below and copy it. ${count}`); }
+  };
+  return (
+    <div style={{ padding: "20px 4px 8px", textAlign: "center" }}>
+      <button onClick={copy} style={{ minHeight: 44, padding: "10px 20px", background: "#211F1C", border: "1px solid #3A3733", borderRadius: 10, color: "#B0AA9F", fontSize: 13, fontFamily: "inherit", cursor: "pointer" }}>Copy gym log</button>
+      <div role="status" style={{ fontSize: 12, color: "#9A9387", marginTop: 8, lineHeight: 1.5 }}>{said}</div>
+      {text && <textarea readOnly value={text} onFocus={(e) => e.target.select()} rows={4} style={{ width: "100%", marginTop: 8, background: "#262420", border: "1px solid #3A3733", borderRadius: 8, padding: 10, color: "#B0AA9F", fontSize: 16, fontFamily: "inherit" }} />}
+    </div>
+  );
+}
+
 function GymTracker() {
   const [activeTab, setActiveTab] = useState(DEFAULT_TAB);
   const [sessionState, setSessionState] = useState(buildInitialState());
@@ -392,6 +418,7 @@ function GymTracker() {
             </div>
           );
         })}
+        <CopyLog />
       </div>
 
       {sessionDone && (
